@@ -26,6 +26,8 @@ export {
   type CriterionEvidence,
   candidateFilterSchema,
   type ListingView,
+  REQUEUE_WINDOW_DAYS,
+  requeueRequestSchema,
   retainSchema,
   type VerdictView,
 } from './candidates/schema.js';

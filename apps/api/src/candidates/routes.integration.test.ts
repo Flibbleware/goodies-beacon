@@ -3,6 +3,7 @@ import {
   authSession,
   authUser,
   candidates,
+  createBoss,
   createDb,
   createItem,
   createPool,
@@ -10,6 +11,7 @@ import {
   itemSaveSchema,
   type Logger,
   listings,
+  parseConfig,
   runMigrations,
   seen,
   verdicts,
@@ -40,8 +42,10 @@ let csrf: string;
 let itemId: string;
 let specVersionId: string;
 let sequence = 0;
+let boss: ReturnType<typeof createBoss> | undefined;
 
 afterAll(async () => {
+  await boss?.stop({ graceful: false });
   await pool?.end();
 });
 
@@ -52,6 +56,13 @@ function cookieValue(res: Response, name: string): string | undefined {
 }
 
 const get = (path: string) => app.request(path, { headers: { cookie } });
+
+const post = (target: ReturnType<typeof createApp>, path: string, body: unknown) =>
+  target.request(path, {
+    method: 'POST',
+    headers: { cookie, [CSRF_HEADER]: csrf, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
 
 const patch = (path: string, body: unknown) =>
   app.request(path, {
@@ -107,6 +118,19 @@ describe.skipIf(!databaseUrl)('the candidate routes', () => {
     await runMigrations(url);
     pool = createPool(url);
     db = createDb(pool);
+
+    // The retry route asks pg-boss's own table whether a candidate's job is still alive.
+    boss = createBoss(
+      parseConfig({
+        DATABASE_URL: url,
+        GOODIES_BEACON_HOST: HOST,
+        GOODIES_BEACON_SECRET_KEY: SECRET_KEY,
+        ROLE: 'api',
+      }),
+      logger,
+      { schedule: false, supervise: false },
+    );
+    await boss.start();
   });
 
   beforeEach(async () => {
@@ -276,5 +300,84 @@ describe.skipIf(!databaseUrl)('the candidate routes', () => {
 
     expect((await get(`/api/candidates/${missing}`)).status).toBe(404);
     expect((await patch(`/api/candidates/${missing}`, { retain: true })).status).toBe(404);
+  });
+
+  describe('retrying stuck reviews', () => {
+    const withQueue = (sent: string[]) =>
+      createApp({
+        db,
+        logger,
+        config: {
+          host: HOST,
+          secretKey: SECRET_KEY,
+          version: 'dev',
+          sha: 'unknown',
+          mediaDir: MEDIA_DIR,
+          ai: {
+            anthropicApiKey: undefined,
+            openaiApiKey: undefined,
+            googleGenerativeAiApiKey: undefined,
+            openrouterApiKey: undefined,
+            ollamaBaseUrl: undefined,
+          },
+        },
+        sendReview: async (candidateId) => {
+          sent.push(candidateId);
+        },
+      });
+
+    async function failed(): Promise<string> {
+      sequence += 1;
+      const [listing] = await db
+        .insert(listings)
+        .values({
+          source: 'ebay',
+          externalId: `stuck-${sequence}`,
+          url: `https://example.com/stuck-${sequence}`,
+          title: 'Carmageddon big box',
+        })
+        .returning({ id: listings.id });
+      if (!listing) throw new Error('could not seed the listing');
+      const [candidate] = await db
+        .insert(candidates)
+        .values({
+          wantedItemId: itemId,
+          listingId: listing.id,
+          specVersionId,
+          stage: 'failed',
+          error: 'insufficient credit',
+        })
+        .returning({ id: candidates.id });
+      if (!candidate) throw new Error('could not seed the candidate');
+      return candidate.id;
+    }
+
+    it('sends every failed review, or one item or candidate when asked', async () => {
+      const first = await failed();
+      const second = await failed();
+      await seed('match');
+      const sent: string[] = [];
+
+      const one = await post(withQueue(sent), '/api/candidates/requeue', { candidateId: first });
+      expect(await one.json()).toEqual({ queued: 1 });
+
+      // The fake sender writes no pg-boss row, so the first candidate still counts as stuck.
+      const all = await post(withQueue(sent), '/api/candidates/requeue', { wantedItemId: itemId });
+      expect(await all.json()).toEqual({ queued: 2 });
+      expect(sent).toEqual([first, first, second]);
+    });
+
+    it('says so when this server has no queue to send to', async () => {
+      await failed();
+      const res = await post(app, '/api/candidates/requeue', {});
+      expect(res.status).toBe(503);
+    });
+
+    it('refuses an id that is not one', async () => {
+      const sent: string[] = [];
+      const res = await post(withQueue(sent), '/api/candidates/requeue', { candidateId: 'nope' });
+      expect(res.status).toBe(400);
+      expect(sent).toEqual([]);
+    });
   });
 });

@@ -3,6 +3,7 @@ import {
   assertUniqueQueues,
   createSilentLogger,
   MARKETPLACE_SOURCE_IDS,
+  REQUEUE_QUEUE,
   REVIEW_QUEUE,
   SCHEDULE_QUEUE,
 } from '@goodies-beacon/core';
@@ -14,7 +15,13 @@ const logger = createSilentLogger();
 /** Each source's poll, then the availability check of each source whose adapter has one (P1-38). */
 const POLL_QUEUES = [...MARKETPLACE_SOURCE_IDS.map((id) => `poll.${id}`), 'availability.ebay'];
 /** The shared queues an unrestricted worker keeps, in the order it registers them. */
-const SHARED_QUEUES = ['heartbeat.worker', 'rates.refresh', REVIEW_QUEUE, SCHEDULE_QUEUE];
+const SHARED_QUEUES = [
+  'heartbeat.worker',
+  'rates.refresh',
+  REVIEW_QUEUE,
+  REQUEUE_QUEUE,
+  SCHEDULE_QUEUE,
+];
 
 async function names(role: Role, workerSources: string[] = []): Promise<string[]> {
   const registrations = await processRegistrations({

@@ -28,6 +28,9 @@ export function availabilityQueueName(source: SourceId): string {
  */
 export const REVIEW_QUEUE = 'review.candidate';
 
+/** The hourly sweep that sends a review job to each candidate whose last one gave up. */
+export const REQUEUE_QUEUE = 'review.requeue';
+
 /**
  * Where the poll schedules are brought back in line with the database (§6).
  *

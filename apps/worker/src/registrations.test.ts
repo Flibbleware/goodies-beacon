@@ -3,6 +3,7 @@ import {
   assertUniqueQueues,
   createSilentLogger,
   MARKETPLACE_SOURCE_IDS,
+  REQUEUE_QUEUE,
   REVIEW_QUEUE,
   SCHEDULE_QUEUE,
 } from '@goodies-beacon/core';
@@ -30,6 +31,7 @@ describe('workerRegistrations', () => {
       'heartbeat.worker',
       'rates.refresh',
       REVIEW_QUEUE,
+      REQUEUE_QUEUE,
       SCHEDULE_QUEUE,
     ]);
   });

@@ -1,9 +1,11 @@
+import { REQUEUE_WINDOW_DAYS } from '@goodies-beacon/core/schemas';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createRoute, Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import {
   type CandidateDetailLike,
   candidateQuery,
+  requeueReviews,
   setRetain,
   type VerdictLike,
 } from '../api/candidates.js';
@@ -83,11 +85,7 @@ function CandidatePage() {
         </p>
       ) : null}
 
-      {candidate.stage === 'failed' ? (
-        <Alert tone="error">
-          This candidate's review failed and will be retried: {candidate.error}
-        </Alert>
-      ) : null}
+      {candidate.stage === 'failed' ? <Failed candidate={candidate} /> : null}
 
       <Actions candidate={candidate} />
       <Gallery images={candidate.listing.images} alt={candidate.listing.title} />
@@ -105,6 +103,53 @@ function CandidatePage() {
         </section>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * A failed review's own three attempts are spent within minutes; after that the hourly sweep is
+ * what tries again, and only for a few days, so the copy says so rather than promising a retry.
+ */
+function Failed({ candidate }: { candidate: CandidateDetailLike }) {
+  const queryClient = useQueryClient();
+  const retry = useMutation({
+    mutationFn: () => requeueReviews({ candidateId: candidate.id }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: candidateQuery(candidate.id).queryKey });
+    },
+  });
+
+  return (
+    <>
+      <Alert tone="error">
+        The review failed: {candidate.error}
+        <br />
+        Failed reviews are tried again every hour for {REQUEUE_WINDOW_DAYS} days after the listing
+        was found.
+      </Alert>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          variant="quiet"
+          onClick={() => retry.mutate()}
+          disabled={retry.isPending}
+        >
+          Retry now
+        </Button>
+        {retry.isSuccess ? (
+          <span className="text-sm">
+            {retry.data.queued > 0
+              ? 'Queued for review.'
+              : 'Already queued — its next attempt is on the way.'}
+          </span>
+        ) : null}
+        {retry.isError ? (
+          <span className="text-sm">
+            {retry.error instanceof ApiError ? retry.error.message : 'Could not queue it.'}
+          </span>
+        ) : null}
+      </div>
+    </>
   );
 }
 
@@ -196,7 +241,7 @@ function NotYetJudged({ stage }: { stage: string }) {
   return (
     <p className="mt-8 rounded-xl border border-dashed border-edge p-6 text-sm text-ink-dim dark:border-edge-dark dark:text-ink-dim-dark">
       {stage === 'failed'
-        ? 'No verdict yet: the review failed and is being retried.'
+        ? 'No verdict yet: the review failed.'
         : 'No verdict yet. This candidate is still in the queue.'}
     </p>
   );

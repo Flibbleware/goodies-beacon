@@ -29,11 +29,13 @@ export interface AppDeps {
   readonly rateLimiter?: LoginRateLimiter;
   /** Where the built web app lives, or absent not to serve it — development leaves that to Vite. */
   readonly webRoot?: string | undefined;
+  /** Sends a candidate's review job; absent, the retry button answers that nothing can be sent. */
+  readonly sendReview?: ((candidateId: string) => Promise<unknown>) | undefined;
 }
 
 /** Build the Hono application. Kept separate from main.ts so tests can mount it without listening. */
 export function createApp(deps: AppDeps) {
-  const { db, logger, config, rateLimiter, webRoot } = deps;
+  const { db, logger, config, rateLimiter, webRoot, sendReview } = deps;
   const app = new Hono<{ Variables: AppVariables }>();
 
   app.onError(errorHandler(logger));
@@ -53,7 +55,7 @@ export function createApp(deps: AppDeps) {
   // After the auth routes, which have already answered by the time this is reached, so it guards
   // every other /api path — including ones that do not exist.
   app.use('/api/*', requireSession(db));
-  app.route('/api/candidates', createCandidateRoutes({ db }));
+  app.route('/api/candidates', createCandidateRoutes({ db, sendReview }));
   app.route('/api/dashboard', createDashboardRoutes({ db, logger }));
   app.route('/api/items', createItemRoutes({ db }));
   app.route('/api/categories', createCategoryRoutes({ db }));
