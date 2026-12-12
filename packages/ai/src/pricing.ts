@@ -16,7 +16,7 @@ import type { AiProvider } from '@goodies-beacon/core';
  * developers.openai.com/api/docs/pricing and Google's from ai.google.dev/gemini-api/docs/pricing,
  * both read on this date. Re-check it when a model is added.
  */
-export const PRICES_CHECKED_ON = '2026-09-14';
+export const PRICES_CHECKED_ON = '2026-12-12';
 
 export interface ModelPrice {
   /** US dollars per million tokens. */
@@ -56,6 +56,9 @@ export const PRICES: Record<AiProvider, Record<string, ModelPrice>> = {
   },
   openai: {
     'gpt-6-astra': { inputPerMillion: 10, outputPerMillion: 50 },
+    'gpt-6.2-sol': { inputPerMillion: 2, outputPerMillion: 10 },
+    'gpt-6.1-terra': { inputPerMillion: 1, outputPerMillion: 5 },
+    'gpt-6-luna': { inputPerMillion: 0.1, outputPerMillion: 0.5 },
     'gpt-5.6-sol': { inputPerMillion: 4, outputPerMillion: 20 },
     'gpt-5.6-terra': { inputPerMillion: 2, outputPerMillion: 12 },
     'gpt-5.6-luna': { inputPerMillion: 0.2, outputPerMillion: 1.2 },
