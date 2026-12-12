@@ -682,7 +682,7 @@ Three roles are configured independently, each as `provider:model` in Settings:
 |---|---|---|
 | `interviewer` | Builds and amends specs in chat | `anthropic:claude-opus-5` |
 | `prefilter` | Reads every new listing, cheaply | `google:gemini-3.5-flash-lite` |
-| `reviewer` | Looks at the photos and judges | `openai:gpt-5-mini` |
+| `reviewer` | Looks at the photos and judges | `google:gemini-3.8-flash` |
 
 Providers are Anthropic, OpenAI, Google, OpenRouter and Ollama. A key goes in Settings, where it
 is stored encrypted and never sent back to the browser, or in `.env` — Settings wins when both are
@@ -690,6 +690,11 @@ set, and a provider with a key in `.env` shows as configured with an empty box. 
 beside each makes the smallest real call the provider will take, using the model a role is
 actually set to: a key can be valid and still have no access to the model someone typed, and that
 is the failure worth catching before the first review rather than during it.
+
+When a provider shuts a model down, every call to it fails, and the review shows the provider's
+own error. The upgrade that follows moves any role still naming a retired model to the provider's
+replacement; until then, change the role in Settings and press Test. OpenAI's `gpt-5`,
+`gpt-5-mini` and `gpt-5-nano` went on 11 December 2026.
 
 Ollama is a base URL rather than a key. Its OpenAI-compatible endpoint lives under `/v1`, which is
 appended if you leave it off. A local model is free, and is recorded as costing nothing rather

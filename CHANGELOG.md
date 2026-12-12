@@ -4,6 +4,12 @@ All notable changes to Goodies Beacon. Format follows conventional commits; rele
 
 ## Unreleased
 
+- Fixed: every review failed with *"The model `gpt-5-mini` has been deprecated"*. OpenAI shut down
+  `gpt-5`, `gpt-5-mini` and `gpt-5-nano` on 11 December 2026. Upgrading moves any role still set
+  to one of them to OpenAI's replacement (`gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`), so your
+  existing OpenAI key keeps working. New installs review with `google:gemini-3.8-flash` instead,
+  which costs less and was measured on the review evaluation; switch to it in Settings if you
+  like. Reviews that already failed are not retried on their own.
 - P1-38 Sold listings. Every two hours, each match and possible match still for sale is checked on
   eBay. One that has sold gets a red *Sold* pill beside its verdict on the Candidates page and the
   candidate's own page; one that has ended without a confirmed sale (an auction nobody won, a

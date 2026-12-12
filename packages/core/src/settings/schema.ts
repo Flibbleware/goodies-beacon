@@ -110,7 +110,13 @@ export const DEFAULT_AI_ROLES: Record<(typeof AI_ROLES)[number], string> = {
    * not doing the job.
    */
   prefilter: 'google:gemini-3.5-flash-lite',
-  reviewer: 'openai:gpt-5-mini',
+  /**
+   * Not `openai:gpt-5-mini`, which OpenAI shut down on 2026-12-11. `gemini-3.8-flash` is the
+   * other model P1-17's evaluation passed 40/40, it costs less than OpenAI's named successor
+   * (`gpt-6.1-terra`, unmeasured), and it is the pre-filter's provider, so a default install
+   * needs two keys rather than three.
+   */
+  reviewer: 'google:gemini-3.8-flash',
 };
 
 const providerKeySchema = z.object({
