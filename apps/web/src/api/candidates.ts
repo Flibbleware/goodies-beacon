@@ -75,3 +75,10 @@ export const candidateQuery = (id: string) =>
 export function setRetain(id: string, retain: boolean): Promise<{ retain: boolean }> {
   return api(`/api/candidates/${id}`, { method: 'PATCH', body: { retain } });
 }
+
+/** Sends a review job to every stuck candidate in scope; answers how many were sent. */
+export function requeueReviews(
+  scope: { wantedItemId?: string; candidateId?: string } = {},
+): Promise<{ queued: number }> {
+  return api('/api/candidates/requeue', { method: 'POST', body: scope });
+}

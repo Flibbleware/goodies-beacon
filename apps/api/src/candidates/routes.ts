@@ -4,6 +4,8 @@ import {
   listCandidates,
   loadCandidate,
   readSettings,
+  requeueRequestSchema,
+  requeueStuckReviews,
   retainSchema,
   setRetain,
   startOfDayIn,
@@ -14,6 +16,7 @@ import { parseBody } from '../parse.js';
 
 export interface CandidateRouteDeps {
   readonly db: Database;
+  readonly sendReview?: ((candidateId: string) => Promise<unknown>) | undefined;
 }
 
 /**
@@ -22,7 +25,7 @@ export interface CandidateRouteDeps {
  * The filter lives in the query string rather than in a body, so a link can carry it: the item
  * page's counts, and later a digest email, point at "this item's rejections" by URL.
  */
-export function createCandidateRoutes({ db }: CandidateRouteDeps) {
+export function createCandidateRoutes({ db, sendReview }: CandidateRouteDeps) {
   const routes = new Hono();
 
   routes.get('/', async (c) => {
@@ -44,6 +47,21 @@ export function createCandidateRoutes({ db }: CandidateRouteDeps) {
         : undefined;
     const { rows, total } = await listCandidates(db, filter.data, since);
     return c.json({ candidates: rows, total, filter: filter.data });
+  });
+
+  /**
+   * The retry button. Unlike the hourly sweep it has no age limit: pressing it after topping up an
+   * account should clear everything that piled up, however long ago it was found.
+   */
+  routes.post('/requeue', async (c) => {
+    const body = await parseBody(c, requeueRequestSchema);
+    if (!body.ok) return errorResponse(c, 400, 'validation_failed', body.message);
+    if (!sendReview) {
+      return errorResponse(c, 503, 'queue_unavailable', 'This server cannot send review jobs.');
+    }
+
+    const ids = await requeueStuckReviews(db, sendReview, body.value);
+    return c.json({ queued: ids.length });
   });
 
   routes.get('/:id', async (c) => {

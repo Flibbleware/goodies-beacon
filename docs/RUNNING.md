@@ -928,10 +928,18 @@ docker compose exec db psql -U goodies_beacon -c \
   "select id, error, updated_at from candidates where stage = 'failed' order by updated_at desc limit 20"
 ```
 
-A failure is retried three times with a widening gap. A candidate still `failed` after that has a
-real problem — usually a provider key, a marketplace that changed, or an image host that has gone.
-Re-queueing it is safe at any time: a candidate that already has a verdict is a no-op, and one
-that failed starts again from the top, which costs a pre-filter call and nothing else.
+A failure is retried three times with a widening gap, all within about seven minutes. After that
+the `review.requeue` job, at 41 minutes past each hour, sends a fresh review job to every candidate
+that has no verdict and no review job waiting or running — for three days after the candidate was
+found. A provider account that ran out of credit therefore clears itself within the hour of being
+topped up. To clear it now, or to retry anything older than three days, press **Retry stuck
+reviews** on the Candidates page's *Queued* view, or **Retry now** on a failed candidate's page.
+A candidate still `failed` after days of retries has a real problem — usually a provider key, a
+marketplace that changed, or an image host that has gone.
+
+Re-queueing is safe at any time: a candidate that already has a verdict is a no-op, and one that
+failed starts again from the top, which costs a pre-filter call and nothing else. A review the
+monthly cap deferred is not stuck and is left where it is.
 
 **Nothing is charged twice for the same review.** A review that succeeded has written its verdict
 and will not be repeated however often the job is re-delivered. Reaching the monthly budget defers

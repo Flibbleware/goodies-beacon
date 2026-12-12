@@ -1,11 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createRoute, Link } from '@tanstack/react-router';
 import {
   type CandidateRowLike,
   type CandidateSearch,
   candidatesQuery,
   PAGE_SIZE,
+  requeueReviews,
 } from '../api/candidates.js';
+import { ApiError } from '../api/client.js';
 import { itemsQuery } from '../api/items.js';
 import {
   AvailabilityChip,
@@ -15,6 +17,7 @@ import {
   REJECTION_REASONS,
   Thumbnail,
 } from '../candidates/bits.js';
+import { Button } from '../components/form.js';
 import { appLayoutRoute } from './app-layout.js';
 
 export const candidatesRoute = createRoute({
@@ -36,6 +39,45 @@ export const candidatesRoute = createRoute({
   }),
   component: Candidates,
 });
+
+/**
+ * Queued holds both candidates on their way through and ones whose review gave up — a provider
+ * out of credit, a retired model. This sends the latter again now rather than at the next hourly
+ * sweep, which only reaches back a few days.
+ */
+function RetryStuck({ wantedItemId }: { wantedItemId: string | undefined }) {
+  const queryClient = useQueryClient();
+  const retry = useMutation({
+    mutationFn: () => requeueReviews(wantedItemId ? { wantedItemId } : {}),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['candidates'] });
+    },
+  });
+
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-3">
+      <Button
+        type="button"
+        variant="quiet"
+        onClick={() => retry.mutate()}
+        disabled={retry.isPending}
+      >
+        Retry stuck reviews
+      </Button>
+      <span className="text-sm text-ink-dim dark:text-ink-dim-dark" role="status">
+        {retry.isSuccess
+          ? retry.data.queued > 0
+            ? `${retry.data.queued} sent for review.`
+            : 'Nothing stuck — everything here is already on its way.'
+          : retry.isError
+            ? retry.error instanceof ApiError
+              ? retry.error.message
+              : 'Could not send them.'
+            : 'For reviews that failed, such as when a provider account ran out of credit.'}
+      </span>
+    </div>
+  );
+}
 
 /** No "everything": the list opens on the matches, and each other verdict is one chip away. */
 const DECISIONS = ['match', 'uncertain', 'reject', 'pending'];
@@ -89,6 +131,8 @@ function Candidates() {
       </h1>
 
       <Filters search={search} />
+
+      {search.decision === 'pending' ? <RetryStuck wantedItemId={search.item} /> : null}
 
       {isPending ? (
         <p className="mt-6 text-sm text-ink-dim dark:text-ink-dim-dark">Loading…</p>

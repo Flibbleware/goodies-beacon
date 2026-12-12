@@ -4,6 +4,12 @@ All notable changes to Goodies Beacon. Format follows conventional commits; rele
 
 ## Unreleased
 
+- Fixed: reviews that failed for longer than a few minutes — a provider account out of credit, a
+  retired model — were never tried again, and sat as *waiting* on the item cards for good. Failed
+  reviews are now tried again every hour for three days after the listing was found, and the
+  Candidates page's *Queued* view has a **Retry stuck reviews** button (a failed candidate's page
+  has **Retry now**) to send them straight away, however old. A failed candidate's page no longer
+  claims it will be retried when it would not have been.
 - Fixed: every review failed with *"The model `gpt-5-mini` has been deprecated"*. OpenAI shut down
   `gpt-5`, `gpt-5-mini` and `gpt-5-nano` on 11 December 2026. Upgrading moves any role still set
   to one of them to OpenAI's replacement (`gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`), so your

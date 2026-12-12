@@ -13,6 +13,7 @@ import {
   ratesRefreshRegistration,
   readSettings,
   reconcileRegistration,
+  requeueRegistration,
 } from '@goodies-beacon/core';
 import type { PgBoss } from 'pg-boss';
 import { adapters } from './adapters.js';
@@ -77,6 +78,7 @@ export function workerRegistrations(deps: WorkerDeps): QueueRegistration[] {
       ...(boss ? { boss } : {}),
       browser: deps.browser ?? null,
     }),
+    requeueRegistration(db, enqueueReview(boss, logger), logger),
     ...scheduleRegistrations(deps),
   ];
 }

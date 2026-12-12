@@ -5,6 +5,7 @@ import {
   createPool,
   createShutdown,
   loadConfigOrExit,
+  REVIEW_QUEUE,
   registerQueues,
   runMigrations,
 } from '@goodies-beacon/core';
@@ -43,6 +44,7 @@ try {
       db,
       logger,
       config,
+      sendReview: (candidateId) => boss.send(REVIEW_QUEUE, { candidateId }),
       ...(config.isProduction ? { webRoot: WEB_ROOT } : {}),
     });
     const server = serve({ fetch: app.fetch, port: config.port }, (info) => {

@@ -90,6 +90,8 @@ export {
   type CriterionEvidence,
   candidateFilterSchema,
   type ListingView,
+  REQUEUE_WINDOW_DAYS,
+  requeueRequestSchema,
   retainSchema,
   type VerdictView,
 } from './candidates/schema.js';
@@ -501,6 +503,7 @@ export {
   heartbeatRolesFor,
   pollQueueName,
   pollSourcesFor,
+  REQUEUE_QUEUE,
   REVIEW_QUEUE,
   SCHEDULE_QUEUE,
 } from './queue/names.js';
@@ -527,6 +530,12 @@ export type {
   ReviewPortResult,
   ReviewPorts,
 } from './review/ports.js';
+export {
+  REQUEUE_CRON,
+  type RequeueScope,
+  requeueRegistration,
+  requeueStuckReviews,
+} from './review/requeue.js';
 export {
   AI_PROVIDERS,
   type AiProvider,

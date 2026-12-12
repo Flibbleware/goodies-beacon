@@ -44,6 +44,20 @@ export type CandidateFilter = z.infer<typeof candidateFilterSchema>;
 
 export const retainSchema = z.object({ retain: z.boolean() });
 
+/**
+ * How long the hourly sweep keeps trying a stuck review, counted from when the candidate was
+ * found: long enough to outlast an empty provider account over a weekend, short enough that a
+ * listing that can never be reviewed does not bill a review call every hour indefinitely. The
+ * retry button ignores it. Here rather than beside the sweep so the web app can say it.
+ */
+export const REQUEUE_WINDOW_DAYS = 3;
+
+/** The retry button: every stuck review, or one item's, or one candidate's. */
+export const requeueRequestSchema = z.object({
+  wantedItemId: z.uuid().optional(),
+  candidateId: z.uuid().optional(),
+});
+
 /** One row of the candidate list: enough to judge whether to open it, and nothing more. */
 export interface CandidateRow {
   id: string;
